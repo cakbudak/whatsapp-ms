@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Service\ReceiveWebhookService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -9,6 +10,15 @@ use Symfony\Component\Routing\Annotation\Route;
 
 class WebhookController extends AbstractController
 {
+    private ReceiveWebhookService $receiveWebhookService;
+    private string $webhookVerifyToken;
+
+    public function __construct(ReceiveWebhookService $receiveWebhookService, string $whatsappWebhookVerifyToken)
+    {
+        $this->receiveWebhookService = $receiveWebhookService;
+        $this->webhookVerifyToken = $whatsappWebhookVerifyToken;
+    }
+
     #[Route('/webhook/whatsapp', methods: ['GET', 'POST'])]
     public function handleWebhook(Request $request): JsonResponse
     {
@@ -18,7 +28,7 @@ class WebhookController extends AbstractController
             $challenge = $request->query->get('hub_challenge');
             $mode = $request->query->get('hub_mode');
 
-            if ($mode === 'subscribe' && $verifyToken === $_ENV['WHATSAPP_WEBHOOK_VERIFY_TOKEN']) {
+            if ($mode === 'subscribe' && $verifyToken === $this->webhookVerifyToken) {
                 return new JsonResponse($challenge, 200, [], true);
             }
 
@@ -26,11 +36,15 @@ class WebhookController extends AbstractController
         }
 
         // POST: Handle incoming messages
-        // TODO: Verify signature
-        $data = json_decode($request->getContent(), true);
+        // Verify signature
+        $signature = $request->headers->get('X-Hub-Signature-256');
+        $body = $request->getContent();
+        // TODO: Implement signature verification with app secret
 
-        // Process webhook data
-        // TODO: Implement webhook processing
+        $data = json_decode($body, true);
+        if ($data) {
+            $this->receiveWebhookService->processIncomingMessage($data);
+        }
 
         return new JsonResponse(['status' => 'ok']);
     }

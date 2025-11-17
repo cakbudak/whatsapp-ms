@@ -4,12 +4,20 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    whatsapp.access_token: '%env(WHATSAPP_ACCESS_TOKEN)%'
+    whatsapp.phone_number_id: '%env(WHATSAPP_PHONE_NUMBER_ID)%'
+    whatsapp.webhook_verify_token: '%env(WHATSAPP_WEBHOOK_VERIFY_TOKEN)%'
 
 services:
     # default configuration for services in *this* file
     _defaults:
         autowire: true      # Automatically injects dependencies in your services.
         autoconfigure: true # Automatically registers your services as commands, event subscribers, etc.
+        bind:
+            $whatsappAccessToken: '%whatsapp.access_token%'
+            $whatsappPhoneNumberId: '%whatsapp.phone_number_id%'
+            $whatsappWebhookVerifyToken: '%whatsapp.webhook_verify_token%'
+            $appEnv: '%kernel.environment%'
 
     # makes classes in src/ available to be used as services
     # this creates a service per class whose id is the fully-qualified class name
