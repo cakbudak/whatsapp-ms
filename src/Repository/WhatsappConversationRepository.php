@@ -45,4 +45,39 @@ class WhatsappConversationRepository extends ServiceEntityRepository
 //            ->getOneOrNullResult()
 //        ;
 //    }
+
+    /**
+     * Find conversations with ID greater than the given ID
+     * @return WhatsappConversation[]
+     */
+    public function findSinceId(int $sinceId, ?int $teamId = null): array
+    {
+        $qb = $this->createQueryBuilder('c')
+            ->where('c.id > :sinceId')
+            ->setParameter('sinceId', $sinceId)
+            ->orderBy('c.id', 'ASC');
+
+        if ($teamId !== null) {
+            $qb->andWhere('c.team_id = :teamId')
+               ->setParameter('teamId', $teamId);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * Get the last (highest) conversation ID
+     */
+    public function getLastId(?int $teamId = null): ?int
+    {
+        $qb = $this->createQueryBuilder('c')
+            ->select('MAX(c.id)');
+
+        if ($teamId !== null) {
+            $qb->where('c.team_id = :teamId')
+               ->setParameter('teamId', $teamId);
+        }
+
+        return $qb->getQuery()->getSingleScalarResult();
+    }
 }

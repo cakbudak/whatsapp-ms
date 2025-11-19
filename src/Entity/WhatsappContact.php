@@ -31,6 +31,9 @@ class WhatsappContact
     #[ORM\Column(type: "datetime", nullable: true)]
     private $last_interaction_at;
 
+    #[ORM\Column(type: "string", length: 500, nullable: true)]
+    private $profile_photo_url;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -104,6 +107,18 @@ class WhatsappContact
     public function setLastInteractionAt(?\DateTimeInterface $last_interaction_at): self
     {
         $this->last_interaction_at = $last_interaction_at;
+
+        return $this;
+    }
+
+    public function getProfilePhotoUrl(): ?string
+    {
+        return $this->profile_photo_url;
+    }
+
+    public function setProfilePhotoUrl(?string $profile_photo_url): self
+    {
+        $this->profile_photo_url = $profile_photo_url;
 
         return $this;
     }
