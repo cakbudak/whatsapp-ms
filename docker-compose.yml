@@ -1,0 +1,71 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: whatsapp_app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+      - ./var:/var/www/var
+    environment:
+      - APP_ENV=${APP_ENV:-prod}
+      - APP_SECRET=${APP_SECRET}
+      - DATABASE_URL=mysql://whatsapp:change_me@db:3306/whatsapp?serverVersion=10.6.22-MariaDB&charset=utf8mb4
+      - MESSENGER_TRANSPORT_DSN=doctrine://default?auto_setup=0
+      - WHATSAPP_ACCESS_TOKEN=${WHATSAPP_ACCESS_TOKEN}
+      - WHATSAPP_PHONE_NUMBER_ID=${WHATSAPP_PHONE_NUMBER_ID}
+      - WHATSAPP_WEBHOOK_VERIFY_TOKEN=${WHATSAPP_WEBHOOK_VERIFY_TOKEN}
+      - WHATSAPP_APP_SECRET=${WHATSAPP_APP_SECRET}
+      - WHATSAPP_BUSINESS_ACCOUNT_ID=${WHATSAPP_BUSINESS_ACCOUNT_ID}
+      - WHATSAPP_APP_ID=${WHATSAPP_APP_ID}
+      - DEFAULT_URI=https://whatsapp.example.com
+    networks:
+      - internal
+    depends_on:
+      - db
+
+  nginx:
+    image: nginx:alpine
+    container_name: whatsapp_nginx
+    restart: unless-stopped
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf
+    networks:
+      - internal
+      - proxy
+    depends_on:
+      - app
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.whatsapp.rule=Host(`whatsapp.example.com`)"
+      - "traefik.http.routers.whatsapp.entrypoints=websecure"
+      - "traefik.http.routers.whatsapp.tls.certresolver=myresolver"
+      - "traefik.http.services.whatsapp.loadbalancer.server.port=80"
+      - "traefik.docker.network=proxy"
+
+  db:
+    image: mariadb:10.6
+    container_name: whatsapp_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: whatsapp
+      MYSQL_USER: whatsapp
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - db-data:/var/lib/mysql
+    networks:
+      - internal
+
+networks:
+  proxy:
+    external: true
+  internal:
+    driver: bridge
+
+volumes:
+  db-data:
+    driver: local
