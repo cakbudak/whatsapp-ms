@@ -54,6 +54,14 @@ class WebhookNotificationService
                 // Generate HMAC signature
                 $signature = 'sha256=' . hash_hmac('sha256', $body, $webhook->getSecret());
 
+                $this->logger->info('Sending webhook notification', [
+                    'webhook_id' => $webhook->getId(),
+                    'team_id' => $teamId,
+                    'event' => $event,
+                    'url' => $webhook->getUrl(),
+                    'payload_preview' => substr($body, 0, 500)
+                ]);
+
                 // Send webhook
                 $response = $this->httpClient->request('POST', $webhook->getUrl(), [
                     'headers' => [
@@ -74,11 +82,18 @@ class WebhookNotificationService
                         'status' => $statusCode
                     ]);
                 } else {
+                    $responseBody = '';
+                    try {
+                        $responseBody = $response->getContent(false);
+                    } catch (\Exception $e) {
+                        $responseBody = 'Could not read response body';
+                    }
                     $this->logger->warning('Webhook notification returned non-2xx status', [
                         'webhook_id' => $webhook->getId(),
                         'team_id' => $teamId,
                         'event' => $event,
-                        'status' => $statusCode
+                        'status' => $statusCode,
+                        'response_body' => substr($responseBody, 0, 1000)
                     ]);
                 }
             } catch (\Exception $e) {

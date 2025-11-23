@@ -10,6 +10,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Annotation\Route;
+use Psr\Log\LoggerInterface;
 
 #[Route('/v1')]
 class ApiController extends AbstractController
@@ -18,17 +19,20 @@ class ApiController extends AbstractController
     private WhatsappMessageRepository $messageRepository;
     private WhatsappConversationRepository $conversationRepository;
     private WhatsappContactRepository $contactRepository;
+    private LoggerInterface $logger;
 
     public function __construct(
         SendMessageService $sendMessageService,
         WhatsappMessageRepository $messageRepository,
         WhatsappConversationRepository $conversationRepository,
-        WhatsappContactRepository $contactRepository
+        WhatsappContactRepository $contactRepository,
+        LoggerInterface $logger
     ) {
         $this->sendMessageService = $sendMessageService;
         $this->messageRepository = $messageRepository;
         $this->conversationRepository = $conversationRepository;
         $this->contactRepository = $contactRepository;
+        $this->logger = $logger;
     }
 
     #[Route('/messages/send', methods: ['POST'])]
@@ -42,16 +46,44 @@ class ApiController extends AbstractController
         $type = $data['type'] ?? 'text';
         $payloadJson = $data['payload_json'] ?? null;
 
+        $this->logger->info('API sendMessage request received', [
+            'conversation_id' => $conversationId,
+            'team_id' => $teamId,
+            'to' => $to,
+            'type' => $type,
+            'body_length' => strlen($body),
+        ]);
+
         if (!$conversationId || !$to) {
+            $this->logger->warning('API sendMessage validation failed', [
+                'conversation_id' => $conversationId,
+                'to' => $to,
+                'error' => 'Missing required fields',
+            ]);
             return new JsonResponse(['error' => 'Missing required fields'], 400);
         }
 
-        $message = $this->sendMessageService->sendMessage($conversationId, $body, $teamId, $to, $type, $payloadJson);
+        try {
+            $message = $this->sendMessageService->sendMessage($conversationId, $body, $teamId, $to, $type, $payloadJson);
 
-        return new JsonResponse([
-            'id' => $message->getId(),
-            'status' => $message->getStatus(),
-        ]);
+            $this->logger->info('API sendMessage success', [
+                'message_id' => $message->getId(),
+                'status' => $message->getStatus(),
+            ]);
+
+            return new JsonResponse([
+                'id' => $message->getId(),
+                'status' => $message->getStatus(),
+            ]);
+        } catch (\Exception $e) {
+            $this->logger->error('API sendMessage failed', [
+                'error' => $e->getMessage(),
+                'conversation_id' => $conversationId,
+                'team_id' => $teamId,
+                'to' => $to,
+            ]);
+            return new JsonResponse(['error' => $e->getMessage()], 500);
+        }
     }
 
     #[Route('/conversations/{id}/reply', methods: ['POST'])]
@@ -64,16 +96,44 @@ class ApiController extends AbstractController
         $type = $data['type'] ?? 'text';
         $payloadJson = $data['payload_json'] ?? null;
 
+        $this->logger->info('API replyToConversation request received', [
+            'conversation_id' => $id,
+            'team_id' => $teamId,
+            'to' => $to,
+            'type' => $type,
+            'body_length' => strlen($body),
+        ]);
+
         if (!$to) {
+            $this->logger->warning('API replyToConversation validation failed', [
+                'conversation_id' => $id,
+                'to' => $to,
+                'error' => 'Missing required fields',
+            ]);
             return new JsonResponse(['error' => 'Missing required fields'], 400);
         }
 
-        $message = $this->sendMessageService->sendMessage($id, $body, $teamId, $to, $type, $payloadJson);
+        try {
+            $message = $this->sendMessageService->sendMessage($id, $body, $teamId, $to, $type, $payloadJson);
 
-        return new JsonResponse([
-            'id' => $message->getId(),
-            'status' => $message->getStatus(),
-        ]);
+            $this->logger->info('API replyToConversation success', [
+                'message_id' => $message->getId(),
+                'status' => $message->getStatus(),
+            ]);
+
+            return new JsonResponse([
+                'id' => $message->getId(),
+                'status' => $message->getStatus(),
+            ]);
+        } catch (\Exception $e) {
+            $this->logger->error('API replyToConversation failed', [
+                'error' => $e->getMessage(),
+                'conversation_id' => $id,
+                'team_id' => $teamId,
+                'to' => $to,
+            ]);
+            return new JsonResponse(['error' => $e->getMessage()], 500);
+        }
     }
 
     #[Route('/conversations', methods: ['GET'])]
