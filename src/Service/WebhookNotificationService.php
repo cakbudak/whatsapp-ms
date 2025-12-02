@@ -62,11 +62,11 @@ class WebhookNotificationService
                     'payload_preview' => substr($body, 0, 500)
                 ]);
 
-                // Send webhook
+                // Send webhook with Bearer token authentication
                 $response = $this->httpClient->request('POST', $webhook->getUrl(), [
                     'headers' => [
                         'Content-Type' => 'application/json',
-                        'X-Webhook-Signature' => $signature,
+                        'Authorization' => 'Bearer ' . $webhook->getSecret(),
                         'X-Webhook-Event' => $event,
                     ],
                     'body' => $body,

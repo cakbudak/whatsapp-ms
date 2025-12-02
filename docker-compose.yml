@@ -60,6 +60,26 @@ services:
     networks:
       - internal
 
+  adminer:
+    image: adminer:latest
+    container_name: whatsapp_adminer
+    restart: unless-stopped
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+      ADMINER_DESIGN: nette
+    networks:
+      - internal
+      - proxy
+    depends_on:
+      - db
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.whatsapp-adminer.rule=Host(`whatsapp-db.example.com`)"
+      - "traefik.http.routers.whatsapp-adminer.entrypoints=websecure"
+      - "traefik.http.routers.whatsapp-adminer.tls.certresolver=myresolver"
+      - "traefik.http.services.whatsapp-adminer.loadbalancer.server.port=8080"
+      - "traefik.docker.network=proxy"
+
 networks:
   proxy:
     external: true

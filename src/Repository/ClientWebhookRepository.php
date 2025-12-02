@@ -26,7 +26,9 @@ class ClientWebhookRepository extends ServiceEntityRepository
             ->getResult();
 
         return array_filter($webhooks, function(ClientWebhook $webhook) use ($event) {
-            return in_array($event, $webhook->getEvents(), true);
+            $events = $webhook->getEvents();
+            // Support "all" event to receive all notifications
+            return in_array('all', $events, true) || in_array($event, $events, true);
         });
     }
 }
